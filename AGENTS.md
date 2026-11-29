@@ -45,3 +45,7 @@ use the editor.
 - Customer reply sending records `미연결` in `inquiry_messages` until an email/Kakao sender is wired; only real successful sends may set `답변 완료`.
 - Google Calendar calls go through `src/lib/server/gcal.server.ts` (connector gateway); app-created events use the deterministic id `ei<meeting uuid hex>` so retries never duplicate, and every call records `integration_status`.
 - A managed hourly schedule hits `/api/public/jobs/hourly` (cron-auth) to create recurring checklist rows and the weekly AI report at the admin-set weekday/hour (`week_key` unique).
+
+## Company introduction layout
+
+- Keep the POWERBOARD hero copy beginning “아이가 먼저 콘센트를 뽑습니다.” on the left and its photo on the right from the desktop breakpoint (1024px). Below that breakpoint, place the photo below the copy. Change this layout only when the user explicitly requests it.
