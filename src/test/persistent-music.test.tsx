@@ -192,7 +192,11 @@ it("lets public signups open the company page without exposing staff pages", () 
     const app = () => <QueryClientProvider client={client}><AppShell /></QueryClientProvider>;
     const { rerender } = render(app());
     expect(within(screen.getByRole("main")).getByText("/company")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "주 메뉴" })).toBeNull();
+    const navigation = within(screen.getByRole("navigation", { name: "주 메뉴" }));
+    expect(navigation.getByRole("link", { name: "회사소개" })).toHaveAttribute("href", "/company");
+    expect(navigation.getByRole("link", { name: "경영현황" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(navigation.getByRole("button", { name: "설정 하위 메뉴" }));
+    expect(navigation.getByRole("link", { name: "직원 초대 관리" })).toHaveAttribute("aria-disabled", "true");
 
     location.pathname = "/inventory";
     rerender(app());

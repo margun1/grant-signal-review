@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   ShieldAlert,
+  LockKeyhole,
   TrendingUp,
   Coins,
   Boxes,
@@ -120,15 +121,25 @@ function NavGroup({ label, activeChild, link, children }: {
 }
 
 function NavLinks({
-  items,
   activePath,
+  canOpen,
   onNav,
 }: {
-  items: readonly (typeof ALL_NAV)[number][];
   activePath?: string;
+  canOpen: (item: NavItem) => boolean;
   onNav: () => void;
 }) {
   function renderLink(item: NavItem) {
+    if (!canOpen(item)) {
+      return (
+        <span key={item.to} role="link" aria-disabled="true"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2.5 text-sm text-muted-foreground">
+          <item.icon className="size-4 shrink-0" aria-hidden />
+          <span className="flex-1">{item.label}</span>
+          <LockKeyhole className="size-3.5 shrink-0" aria-hidden />
+        </span>
+      );
+    }
     const active = activePath === item.to;
     return (
       <Link
@@ -160,7 +171,7 @@ function NavLinks({
 
   return (
     <nav className="flex flex-col gap-1" aria-label="주 메뉴">
-      {items.map(renderItem)}
+      {ALL_NAV.map(renderItem)}
     </nav>
   );
 }
@@ -186,19 +197,8 @@ export function AppShell() {
   }
 
   if (loading) return <div className="p-10 text-muted-foreground">불러오는 중…</div>;
-  if (session && me?.profile?.active && me.roles.length === 0) {
-    if (path !== "/company" && path !== "/company/") return <Navigate to="/company" replace />;
-    return (
-      <>
-        <header className="flex items-center justify-between gap-4 border-b bg-card px-4 py-3 sm:px-8">
-          <AppBrand />
-          <Button variant="outline" onClick={signOut}>로그아웃</Button>
-        </header>
-        <main className="p-4 xl:pointer-fine:p-8"><Outlet /></main>
-      </>
-    );
-  }
-  if (!me?.isStaff)
+  const isPublicAccount = !!session && !!me?.profile?.active && me.roles.length === 0;
+  if (!me?.isStaff && !isPublicAccount)
     return (
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md rounded-lg border bg-card p-8 text-center">
@@ -214,20 +214,26 @@ export function AppShell() {
       </div>
     );
 
-  const items = me.isAdmin ? ALL_NAV : NAV;
-  const currentPage = findNavItem(items, path);
+  const isStaff = me?.isStaff === true;
+  const isAdmin = isStaff && me?.isAdmin === true;
+  const canOpen = ({ to }: NavItem) =>
+    to === "/company" || (isStaff && (!to.startsWith("/admin/") || isAdmin));
+  const currentPage = findNavItem(ALL_NAV, path);
+  if ((isPublicAccount && currentPage?.to !== "/company") || (currentPage && !canOpen(currentPage))) {
+    return <Navigate to="/company" replace />;
+  }
   const side = (
     <div className="flex min-h-full flex-col gap-6 p-4">
       <AppBrand
         className="rounded-2xl border border-border bg-card px-4 py-3 shadow-sm"
         onNav={() => setOpen(false)}
       />
-      <NavLinks items={items} activePath={currentPage?.to ?? ""} onNav={() => setOpen(false)} />
+      <NavLinks canOpen={canOpen} activePath={currentPage?.to ?? ""} onNav={() => setOpen(false)} />
       <div className="mt-auto border-t pt-4 text-sm">
-        <div className="truncate font-medium">{me.profile?.display_name}</div>
-        <div className="truncate text-xs text-muted-foreground">{session?.user.email}</div>
+        <div className="truncate font-medium">{me?.profile?.display_name}</div>
+        <div className="truncate text-xs text-muted-foreground">{session?.user?.email}</div>
         <div className="mt-1 text-xs text-muted-foreground">
-          {me.isAdmin ? "관리자" : me.isManager ? "실장" : "직원"}
+          {isAdmin ? "관리자" : me?.isManager ? "실장" : isStaff ? "직원" : "공개 가입 계정"}
         </div>
         <Button variant="outline" size="sm" className="mt-3 w-full" onClick={signOut}>
           <LogOut aria-hidden /> 로그아웃
@@ -276,7 +282,7 @@ export function AppShell() {
       </Sheet>
       <main className="min-w-0 flex-1 p-4 xl:pointer-fine:p-8">
         <Outlet />
-        {(isDashboard || musicOpened) && (
+        {isStaff && (isDashboard || musicOpened) && (
           <aside
             aria-label="유튜브 음악"
             className={cn(
